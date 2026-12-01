@@ -168,7 +168,11 @@ if (
         model[i] == "FSD"
     )
     ||
-    turbulenceType[i] == "laminar"
+    (
+        turbulenceType[i] == "laminar" &&
+        model[i] == "TFC" &&
+        Correlation[i] == "none"
+    )
 )
 {
     Info << "Turbulence model: " << turbulenceType[i] << " " << turbulenceFluid[i].type() << endl;
@@ -178,7 +182,13 @@ if (
 }
 else
 {
-    FatalErrorInFunction << "Incompatible turbulence model " << turbulenceType[i]  << " and turbulent flame speed model " << Correlation[i] << " used." << endl << exit(FatalError);
+    FatalErrorInFunction
+        << "Incompatible combination of turbulence model \"" << turbulenceType[i]
+        << "\", combustion model \"" << model[i]
+        << "\" and turbulent flame speed model \"" << Correlation[i]
+        << "\" used."
+        << endl
+        << exit(FatalError);
 }
 
 XiFluid.set
