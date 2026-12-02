@@ -245,6 +245,13 @@ XiFluid.set
 quenching[i] = combustionProperties.lookup<Switch>("quenching");
 if (quenching[i])
 {
+    if (turbulenceType[i] != "RAS")
+    {
+        FatalErrorInFunction
+        << "Quenching model is only supported for RAS."
+        << endl
+        << exit(FatalError);
+    }
     run_info << "Quenching activated" << endl;
 }
 
@@ -359,6 +366,13 @@ rhoUFluid.set
 wallQuenching[i] = combustionProperties.lookup<Switch>("wallQuenching");
 if (wallQuenching[i])
 {
+    if (turbulenceType[i] != "RAS")
+    {
+        FatalErrorInFunction
+        << "Wall quenching is only supported for RAS."
+        << endl
+        << exit(FatalError);
+    }
     run_info << "Wall quenching activated" << endl;
 }
 
