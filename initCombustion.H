@@ -89,59 +89,6 @@ ignY[i] = combustionProperties.lookup<scalar>("ignY");
 ignZ[i] = combustionProperties.lookup<scalar>("ignZ");
 ignR2[i] = pow(combustionProperties.lookup<scalar>("ignitionRadius"), 2);
 
-
-S_LFluid.set
-(
-    i,
-    new volScalarField
-    (
-        IOobject
-        (
-            "S_L",
-            runTime.timeName(),
-            fluidRegions[i],
-            IOobject::NO_READ,
-            IOobject::AUTO_WRITE
-        ),
-        fluidRegions[i],
-        dimensionedScalar(dimVelocity, 0)
-    )
-);
-
-S_TFluid.set
-(
-    i,
-    new volScalarField
-    (
-        IOobject
-        (
-            "S_T",
-            runTime.timeName(),
-            fluidRegions[i],
-            IOobject::NO_READ,
-            IOobject::AUTO_WRITE
-        ),
-        S_LFluid[i]
-    )
-);
-
-cSourceFluid.set
-(
-    i,
-    new volScalarField
-    (
-        IOobject
-        (
-            "cSource",
-            runTime.timeName(),
-            fluidRegions[i],
-            IOobject::NO_READ,
-            IOobject::AUTO_WRITE
-        ),
-        rho0*S_TFluid[i]*mag(fvc::grad(cFluid[i]))
-    )
-);
-
 turbulenceType[i] = turbulenceFluid[i].lookup<word>("simulationType");
 Correlation[i] = combustionProperties.lookup<word>("correlation");
 
@@ -191,6 +138,92 @@ else
         << exit(FatalError);
 }
 
+S_LFluid.set
+(
+    i,
+    new volScalarField
+    (
+        IOobject
+        (
+            "S_L",
+            runTime.timeName(),
+            fluidRegions[i],
+            IOobject::NO_READ,
+            IOobject::AUTO_WRITE
+        ),
+        fluidRegions[i],
+        dimensionedScalar(dimVelocity, 0)
+    )
+);
+
+S_TFluid.set
+(
+    i,
+    new volScalarField
+    (
+        IOobject
+        (
+            "S_T",
+            runTime.timeName(),
+            fluidRegions[i],
+            IOobject::NO_READ,
+            (turbulenceType[i] != "laminar") ? IOobject::AUTO_WRITE : IOobject::NO_WRITE
+        ),
+        S_LFluid[i]
+    )
+);
+
+cSourceFluid.set
+(
+    i,
+    new volScalarField
+    (
+        IOobject
+        (
+            "cSource",
+            runTime.timeName(),
+            fluidRegions[i],
+            IOobject::NO_READ,
+            IOobject::AUTO_WRITE
+        ),
+        rho0*S_TFluid[i]*mag(fvc::grad(cFluid[i]))
+    )
+);
+
+dFactorFluid.set
+(
+    i,
+    new volScalarField
+    (
+        IOobject
+        (
+            "dFactor",
+            runTime.timeName(),
+            fluidRegions[i],
+            IOobject::NO_READ,
+            (model[i] == "ETFC") ? IOobject::AUTO_WRITE : IOobject::NO_WRITE
+        ),
+        fluidRegions[i],
+        dimensionedScalar("dFactor", dimViscosity*dimDensity, 0)
+    )
+);
+cLamFluid.set
+(
+    i,
+    new volScalarField
+    (
+        IOobject
+        (
+            "cLam",
+            runTime.timeName(),
+            fluidRegions[i],
+            IOobject::NO_READ,
+            (model[i] == "ETFC") ? IOobject::AUTO_WRITE : IOobject::NO_WRITE
+        ),
+        fluidRegions[i],
+        dimensionedScalar("cLam", dimDensity/dimTime, 0)
+    )
+);
 XiFluid.set
 (
     i,
