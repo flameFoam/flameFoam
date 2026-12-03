@@ -23,7 +23,8 @@ flameFoam/
   flameFoam.C / flameFoam.H     Combustion model entry point
   reactionRateModels/           TFC, ETFC, FSD + LBV / TBV / wrinkling
   ThermophysicalTransportModels/  non-unity Lewis diffusivity models
-  tutorial/                     Tutorial / test case
+  dynamicMesh/                  2-D hex AMR (hexRef2D + refiner2D)
+  tutorial/                     3-D / axisymmetric tutorial
   Make/files, Make/options      wmake inputs (not the linux*Gcc* object dir)
   version.H                     Library version (13.0.0)
 ```
@@ -35,10 +36,20 @@ flameFoam/
 From the library root (this directory):
 
 ```bash
-wmake
+./Allwmake
 ```
 
-The shared library is installed as `$FOAM_USER_LIBBIN/flameFoam-13.0.0.so`.
+or, separately:
+
+```bash
+wmake libso
+wmake libso dynamicMesh
+```
+
+Installed libraries:
+
+- `$FOAM_USER_LIBBIN/flameFoam-13.0.0-dev.so` — combustion model
+- `$FOAM_USER_LIBBIN/libflameFoamDynamicMesh.so` — 2-D adaptive refinement (`refiner2D`)
 
 ## Activate in a case
 
@@ -99,6 +110,8 @@ ADT tables (`constant/ADT/*.ADT`) are interpolated bilinearly in (p, T). One fil
 
 ## Tutorial / test case
 
+3-D / axisymmetric (static mesh):
+
 ```bash
 cd tutorial
 ./Allrun
@@ -124,6 +137,27 @@ Parallel (after mesh):
 cd tutorial
 ./Allrun-parallel
 ```
+
+## 2-D dynamic mesh
+
+OpenFOAM-13's stock `refiner` uses `hexRef8` (8-way 3-D split) and cannot keep a one-cell-thick empty-direction mesh. `libflameFoamDynamicMesh` registers `fvMeshTopoChangers::refiner2D`, which uses `hexRef2D` (4-way split in the plane). The 2-D cutter follows Luca Cornolti / Ajit Kumar (`dynamicRefine2DFvMesh`) and the blastFoam hexRef2D approach, ported to the OpenFOAM-13 `fvMeshTopoChanger` API.
+
+On a planar case, put this in `constant/dynamicMeshDict`:
+
+```
+topoChanger
+{
+    type            refiner2D;
+    libs            ("libflameFoamDynamicMesh.so");
+    field           c;
+    lowerRefineLevel 0.01;
+    upperRefineLevel 0.99;
+    maxRefinement   2;
+    ...
+}
+```
+
+Load both libraries from `system/controlDict` (`flameFoam-13.0.0-dev.so` and `libflameFoamDynamicMesh.so`).
 
 ## Contributors
 
