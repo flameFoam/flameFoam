@@ -1,5 +1,4 @@
 volScalarField& T_u = (Tu[i]) ? TunFluid[i] : thermo.T();
-Info << "Min p value: " << min(p).value();
 
 rhoU = rho0*pow(p/p0,1.0/thermo.gamma());
 

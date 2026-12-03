@@ -1,7 +1,6 @@
 const dimensionedScalar molarH2 = dimensionedScalar("molarH2",dimensionSet(1,0,0,0,-1,0,0), 0.002);
 const dimensionedScalar Tref("Tref", dimTemperature, 298);
 const dimensionedScalar pref("pref", dimPressure, 100000);
-const dimensionedScalar gcr("gcr", dimensionSet(0,0,-1,0,0,0,0), 10000.0);
 
 Info<< "Reading combustion properties\n" << endl;
 IOdictionary combustionProperties
@@ -77,10 +76,6 @@ else
 
 Tref_value[i] = Tref.value();
 pref_value[i] = pref.value();
-gcr_value[i] = gcr.value();
-
-Le[i] = combustionProperties.lookup<scalar>("Le");
-run_info << "Le: " << Le[i] << endl;
 
 Switch ignition(combustionProperties.lookup("ignite"));
 ignite[i] = ignition;
@@ -245,6 +240,13 @@ XiFluid.set
 quenching[i] = combustionProperties.lookup<Switch>("quenching");
 if (quenching[i])
 {
+    const dimensionedScalar gcr(
+        "gcr",
+        dimensionSet(0,0,-1,0,0,0,0),
+        combustionProperties.lookup<scalar>("gcr")
+    );
+
+    gcr_value[i] = gcr.value();
     if (turbulenceType[i] != "RAS")
     {
         FatalErrorInFunction
@@ -253,10 +255,7 @@ if (quenching[i])
         << exit(FatalError);
     }
     run_info << "Quenching activated" << endl;
-}
 
-if (turbulenceType[i] == "RAS")
-{
     volScalarField sigma = 0.26*Foam::log
     (
         0.37*Foam::pow
@@ -481,8 +480,32 @@ I_QRFluid.set
 ScT[i] = thermophysicalTransportFluid[i].subDict(turbulenceType[i]).lookup<scalar>("Sct");
 run_info << "Sc_T: " << ScT[i] << endl;
 
-alpha_u_value[i] = combustionProperties.lookup<scalar>("alpha");
-run_info << "\tUnburned alpha: " << alpha_u_value[i] << endl;
+if (
+    model[i] == "ETFC"
+    ||
+    Correlation[i] == "Zimont"
+    ||
+    (wallQuenching[i])
+)
+{
+    alpha_u_value[i] = combustionProperties.lookup<scalar>("alpha");
+    run_info << "\tUnburned alpha: " << alpha_u_value[i] << endl;
+}
+
+if (
+    model[i] == "ETFC"
+    ||
+    Correlation[i] == "Zimont"
+    ||
+    Correlation[i] == "Bradley"
+    ||
+    (wallQuenching[i])
+)
+{
+    Le[i] = combustionProperties.lookup<scalar>("Le");
+    run_info << "Le: " << Le[i] << endl;
+}
+
 if (Correlation[i] == "Zimont")
 {
     const scalar ZimontA = combustionProperties.lookup<scalar>("ZimontA");
