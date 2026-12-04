@@ -2,6 +2,9 @@
 
 # eol=lf is the Unix/Linux line ending (LF, not Windows CRLF)
 tutorial/All* text eol=lf
+Allwmake text eol=lf
 *.sh text eol=lf
 Make/files text eol=lf
 Make/options text eol=lf
+dynamicMesh/Make/files text eol=lf
+dynamicMesh/Make/options text eol=lf

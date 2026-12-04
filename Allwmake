@@ -1,0 +1,5 @@
+#!/bin/sh
+cd "$(dirname "$0")" || exit 1
+
+wmake libso
+wmake libso dynamicMesh
