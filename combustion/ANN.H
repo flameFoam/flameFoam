@@ -12,7 +12,7 @@ par.set
             runTime.timeName(),
             fluidRegions[i],
             IOobject::NO_READ,
-            IOobject::AUTO_WRITE
+            IOobject::NO_WRITE
         ),
         fluidRegions[i],
         LBV_param/7.16

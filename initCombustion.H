@@ -1,7 +1,6 @@
 const dimensionedScalar molarH2 = dimensionedScalar("molarH2",dimensionSet(1,0,0,0,-1,0,0), 0.002);
 const dimensionedScalar Tref("Tref", dimTemperature, 298);
 const dimensionedScalar pref("pref", dimPressure, 100000);
-const dimensionedScalar gcr("gcr", dimensionSet(0,0,-1,0,0,0,0), 10000.0);
 
 Info<< "Reading combustion properties\n" << endl;
 IOdictionary combustionProperties
@@ -77,10 +76,6 @@ else
 
 Tref_value[i] = Tref.value();
 pref_value[i] = pref.value();
-gcr_value[i] = gcr.value();
-
-Le[i] = combustionProperties.lookup<scalar>("Le");
-run_info << "Le: " << Le[i] << endl;
 
 Switch ignition(combustionProperties.lookup("ignite"));
 ignite[i] = ignition;
@@ -89,6 +84,54 @@ ignY[i] = combustionProperties.lookup<scalar>("ignY");
 ignZ[i] = combustionProperties.lookup<scalar>("ignZ");
 ignR2[i] = pow(combustionProperties.lookup<scalar>("ignitionRadius"), 2);
 
+turbulenceType[i] = turbulenceFluid[i].lookup<word>("simulationType");
+Correlation[i] = combustionProperties.lookup<word>("correlation");
+
+if (
+    (
+        turbulenceType[i] == "RAS" &&
+        (
+            Correlation[i] == "Zimont" ||
+            Correlation[i] == "Bradley" ||
+            Correlation[i] == "Bray"
+        ) &&
+        (
+            model[i] == "TFC" ||
+            model[i] == "ETFC"
+        )
+    )
+    ||
+    (
+        turbulenceType[i] == "LES" &&
+        (
+            Correlation[i] == "PitschDuchamp" ||
+            Correlation[i] == "Charlette"
+        ) &&
+        model[i] == "FSD"
+    )
+    ||
+    (
+        turbulenceType[i] == "laminar" &&
+        model[i] == "TFC" &&
+        Correlation[i] == "none"
+    )
+)
+{
+    Info << "Turbulence model: " << turbulenceType[i] << " " << turbulenceFluid[i].type() << endl;
+    run_info << "Turbulence model: " << turbulenceType[i] << " " << turbulenceFluid[i].type() << endl;
+    Info << "Correlation: " << Correlation[i] << endl;
+    run_info << "Correlation: " << Correlation[i] << endl;
+}
+else
+{
+    FatalErrorInFunction
+        << "Incompatible combination of turbulence model \"" << turbulenceType[i]
+        << "\", combustion model \"" << model[i]
+        << "\" and turbulent flame speed model \"" << Correlation[i]
+        << "\" used."
+        << endl
+        << exit(FatalError);
+}
 
 S_LFluid.set
 (
@@ -119,7 +162,7 @@ S_TFluid.set
             runTime.timeName(),
             fluidRegions[i],
             IOobject::NO_READ,
-            IOobject::AUTO_WRITE
+            (turbulenceType[i] != "laminar") ? IOobject::AUTO_WRITE : IOobject::NO_WRITE
         ),
         S_LFluid[i]
     )
@@ -142,45 +185,40 @@ cSourceFluid.set
     )
 );
 
-turbulenceType[i] = turbulenceFluid[i].lookup<word>("simulationType");
-Correlation[i] = combustionProperties.lookup<word>("correlation");
-
-if (
+dFactorFluid.set
+(
+    i,
+    new volScalarField
     (
-        turbulenceType[i] == "RAS" &&
+        IOobject
         (
-            Correlation[i] == "Zimont" ||
-            Correlation[i] == "Bradley" ||
-            Correlation[i] == "Bray"
-        ) &&
-        (
-            model[i] == "TFC" ||
-            model[i] == "ETFC"
-        )
+            "dFactor",
+            runTime.timeName(),
+            fluidRegions[i],
+            IOobject::NO_READ,
+            (model[i] == "ETFC") ? IOobject::AUTO_WRITE : IOobject::NO_WRITE
+        ),
+        fluidRegions[i],
+        dimensionedScalar("dFactor", dimViscosity*dimDensity, 0)
     )
-    ||
+);
+cLamFluid.set
+(
+    i,
+    new volScalarField
     (
-        turbulenceType[i] == "LES" &&
+        IOobject
         (
-            Correlation[i] == "PitschDuchamp" ||
-            Correlation[i] == "Charlette"
-        ) &&
-        model[i] == "FSD"
+            "cLam",
+            runTime.timeName(),
+            fluidRegions[i],
+            IOobject::NO_READ,
+            (model[i] == "ETFC") ? IOobject::AUTO_WRITE : IOobject::NO_WRITE
+        ),
+        fluidRegions[i],
+        dimensionedScalar("cLam", dimDensity/dimTime, 0)
     )
-    ||
-    turbulenceType[i] == "laminar"
-)
-{
-    Info << "Turbulence model: " << turbulenceType[i] << " " << turbulenceFluid[i].type() << endl;
-    run_info << "Turbulence model: " << turbulenceType[i] << " " << turbulenceFluid[i].type() << endl;
-    Info << "Correlation: " << Correlation[i] << endl;
-    run_info << "Correlation: " << Correlation[i] << endl;
-}
-else
-{
-    FatalErrorInFunction << "Incompatible turbulence model " << turbulenceType[i]  << " and turbulent flame speed model " << Correlation[i] << " used." << endl << exit(FatalError);
-}
-
+);
 XiFluid.set
 (
     i,
@@ -202,11 +240,22 @@ XiFluid.set
 quenching[i] = combustionProperties.lookup<Switch>("quenching");
 if (quenching[i])
 {
-    run_info << "Quenching activated" << endl;
-}
+    const dimensionedScalar gcr(
+        "gcr",
+        dimensionSet(0,0,-1,0,0,0,0),
+        combustionProperties.lookup<scalar>("gcr")
+    );
 
-if (turbulenceType[i] == "RAS")
-{
+    gcr_value[i] = gcr.value();
+    if (turbulenceType[i] != "RAS")
+    {
+        FatalErrorInFunction
+        << "Quenching model is only supported for RAS."
+        << endl
+        << exit(FatalError);
+    }
+    run_info << "Quenching activated" << endl;
+
     volScalarField sigma = 0.26*Foam::log
     (
         0.37*Foam::pow
@@ -316,6 +365,13 @@ rhoUFluid.set
 wallQuenching[i] = combustionProperties.lookup<Switch>("wallQuenching");
 if (wallQuenching[i])
 {
+    if (turbulenceType[i] != "RAS")
+    {
+        FatalErrorInFunction
+        << "Wall quenching is only supported for RAS."
+        << endl
+        << exit(FatalError);
+    }
     run_info << "Wall quenching activated" << endl;
 }
 
@@ -424,8 +480,32 @@ I_QRFluid.set
 ScT[i] = thermophysicalTransportFluid[i].subDict(turbulenceType[i]).lookup<scalar>("Sct");
 run_info << "Sc_T: " << ScT[i] << endl;
 
-alpha_u_value[i] = combustionProperties.lookup<scalar>("alpha");
-run_info << "\tUnburned alpha: " << alpha_u_value[i] << endl;
+if (
+    model[i] == "ETFC"
+    ||
+    Correlation[i] == "Zimont"
+    ||
+    (wallQuenching[i])
+)
+{
+    alpha_u_value[i] = combustionProperties.lookup<scalar>("alpha");
+    run_info << "\tUnburned alpha: " << alpha_u_value[i] << endl;
+}
+
+if (
+    model[i] == "ETFC"
+    ||
+    Correlation[i] == "Zimont"
+    ||
+    Correlation[i] == "Bradley"
+    ||
+    (wallQuenching[i])
+)
+{
+    Le[i] = combustionProperties.lookup<scalar>("Le");
+    run_info << "Le: " << Le[i] << endl;
+}
+
 if (Correlation[i] == "Zimont")
 {
     const scalar ZimontA = combustionProperties.lookup<scalar>("ZimontA");

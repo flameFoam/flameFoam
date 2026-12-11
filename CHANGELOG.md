@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.12.5] - 2026-12-11
+### Added
+- Error messages for incompatible combustion, turbulence models and correlations
+### Changed
+- No longer need to specify Lewis number (Le) and unburnt mixture thermal
+  diffusivity when they are not used
+- Removed unnecessary field writing
+- Critical velocity gradient (gcr) must now be specified when quenching is on
+- Minor changes, fixes and clean-ups
+
 ## [0.12.4] - 2026-09-14
 ### Added
 - Correction for unburnt mixture density rhoU

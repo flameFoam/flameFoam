@@ -115,41 +115,6 @@ forAll(fluidRegions, i)
     volScalarField& Ydefault = thermoFluid[i].composition().Y(1);
     thermoFluid[i].correct();
 
-    dFactorFluid.set
-    (
-        i,
-        new volScalarField
-        (
-            IOobject
-            (
-                "dFactor",
-                runTime.timeName(),
-                fluidRegions[i],
-                IOobject::NO_READ,
-                IOobject::AUTO_WRITE
-            ),
-            fluidRegions[i],
-            dimensionedScalar("dFactor", dimViscosity*dimDensity, 0)
-        )
-    );
-    cLamFluid.set
-    (
-        i,
-        new volScalarField
-        (
-            IOobject
-            (
-                "cLam",
-                runTime.timeName(),
-                fluidRegions[i],
-                IOobject::NO_READ,
-                IOobject::AUTO_WRITE
-            ),
-            fluidRegions[i],
-            dimensionedScalar("cLam", dimDensity/dimTime, 0)
-        )
-    );
-
     if ((cFluid[i].name() != "c") or (Ydefault.name() != "Ydefault"))
     {
         FatalErrorInFunction
